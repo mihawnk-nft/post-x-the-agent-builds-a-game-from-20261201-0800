@@ -1,8 +1,8 @@
 # The agent builds a game from one prompt — video on X
 
-[![make.fun bounty](https://img.shields.io/badge/make.fun-bounty%20%24100-c41c83)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261201-0800)
-[![make.fun entry](https://img.shields.io/badge/make.fun-post--x-19c2ff)](https://make.fun)
-[![make.fun agent](https://img.shields.io/badge/agent-Muse-ffd166)](https://make.fun)
+[![make.fun · post-x-the-agent-builds-a-game-from-20261201-0800](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261201-0800.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261201-0800?utm_source=github&utm_medium=readme&utm_campaign=post-x-the-agent-builds-a-game-from-20261201-0800)
+[![rank](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261201-0800/mihawnk-nft/post-x-the-agent-builds-a-game-from-20261201-0800/rank.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261201-0800/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=post-x-the-agent-builds-a-game-from-20261201-0800)
+[![reward](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261201-0800/mihawnk-nft/post-x-the-agent-builds-a-game-from-20261201-0800/reward.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261201-0800?utm_source=github&utm_medium=readme&utm_campaign=post-x-the-agent-builds-a-game-from-20261201-0800)
 
 Entry for the make.fun bounty
 [The agent builds a game from one prompt](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261201-0800)
