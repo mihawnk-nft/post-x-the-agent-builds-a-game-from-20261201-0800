@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meteor Dodge — built by an AI agent from one prompt</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #0b1026; height: 100%; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; background: #0b1026; border-radius: 12px;
+           box-shadow: 0 0 60px rgba(120, 80, 255, .35); }
+</style>
+</head>
+<body>
+<canvas id="game" width="540" height="960"></canvas>
+<script>
+'use strict';
+// Meteor Dodge — a tiny browser game built from one prompt:
+// "Build a tiny browser game: a rocket dodging falling meteors.
+//  Arrow keys or A/D to move, score +1 per meteor dodged, 3 lives,
+//  speed rises over time, game over screen, restart with Space."
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = 540, H = 960;
+
+// Deterministic RNG from ?seed= so a recorded run replays the same meteors.
+const params = new URLSearchParams(location.search);
+let seed = (parseInt(params.get('seed') || '7', 10) >>> 0) || 7;
+function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+const AUTOPLAY = params.get('autoplay') === '1';
+
+const rocket = { x: W / 2, y: H - 130, w: 56, h: 84, speed: 9, invuln: 0 };
+let meteors = [], stars = [], score = 0, lives = 3, level = 1;
+let elapsed = 0, spawnTimer = 0, state = 'play', overTimer = 0;
+const keys = {};
+
+for (let i = 0; i < 90; i++) {
+  stars.push({ x: rnd() * W, y: rnd() * H, r: rnd() * 1.8 + 0.4, s: rnd() * 30 + 8 });
+}
+
+function spawnMeteor() {
+  const r = 16 + rnd() * 22;
+  meteors.push({
+    x: r + rnd() * (W - 2 * r), y: -r - 10, r,
+    vy: 2.6 + rnd() * 2.2 + level * 0.35,
+    vx: (rnd() - 0.5) * 1.2, rot: rnd() * Math.PI * 2, vr: (rnd() - 0.5) * 0.05
+  });
+}
+
+function reset() {
+  meteors = []; score = 0; lives = 3; level = 1;
+  elapsed = 0; spawnTimer = 0; state = 'play';
+  rocket.x = W / 2; rocket.invuln = 0;
+}
+
+addEventListener('keydown', (e) => {
+  keys[e.key.toLowerCase()] = true;
+  if ((e.key === ' ' || e.key === 'Spacebar') && state === 'over') reset();
+  if (['ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+});
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+function autoplay(dt) {
+  // Simple bot: dodge the lowest meteor near the rocket's lane.
+  let threat = null;
+  for (const m of meteors) {
+    if (m.y > rocket.y - 320 && m.y < rocket.y + 40) {
+      if (!threat || m.y > threat.y) threat = m;
+    }
+  }
+  if (!threat) { rocket.x += (W / 2 - rocket.x) * 0.06; return; }
+  const gap = 90;
+  const target = threat.x < rocket.x ? threat.x + gap + threat.r : threat.x - gap - threat.r;
+  const clamped = Math.max(40, Math.min(W - 40, target));
+  rocket.x += Math.max(-rocket.speed, Math.min(rocket.speed, clamped - rocket.x));
+}
+
+function update(dt) {
+  elapsed += dt;
+  level = 1 + Math.floor(elapsed / 12);
+  for (const s of stars) { s.y += s.s * dt; if (s.y > H) { s.y = -2; s.x = rnd() * W; } }
+  if (state !== 'play') return;
+
+  if (AUTOPLAY) autoplay(dt);
+  else {
+    if (keys['arrowleft'] || keys['a']) rocket.x -= rocket.speed;
+    if (keys['arrowright'] || keys['d']) rocket.x += rocket.speed;
+    rocket.x = Math.max(34, Math.min(W - 34, rocket.x));
+  }
+  rocket.x = Math.max(34, Math.min(W - 34, rocket.x));
+  if (rocket.invuln > 0) rocket.invuln -= dt;
+
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) { spawnMeteor(); spawnTimer = Math.max(0.28, 0.85 - level * 0.05); }
+
+  for (const m of meteors) {
+    m.y += m.vy * dt * 60; // vy is px per frame at 60fps, scaled to real time
+    m.x += m.vx; m.rot += m.vr;
+    if (m.y - m.r > H) { score += 1; m.dead = true; }
+    if (rocket.invuln <= 0) {
+      const dx = m.x - rocket.x, dy = m.y - (rocket.y - 10);
+      if (dx * dx + dy * dy < (m.r + 26) * (m.r + 26)) {
+        lives -= 1; rocket.invuln = 1.6; m.dead = true;
+        if (lives <= 0) { state = 'over'; overTimer = 0; }
+      }
+    }
+  }
+  meteors = meteors.filter((m) => !m.dead);
+}
+
+function drawRocket() {
+  ctx.save();
+  ctx.translate(rocket.x, rocket.y);
+  if (rocket.invuln > 0 && Math.floor(elapsed * 12) % 2 === 0) ctx.globalAlpha = 0.35;
+  // Flame
+  const flick = 14 + Math.sin(elapsed * 30) * 6;
+  ctx.fillStyle = '#ff9a3d';
+  ctx.beginPath();
+  ctx.moveTo(-12, 34); ctx.lineTo(0, 34 + flick + 18); ctx.lineTo(12, 34);
+  ctx.closePath(); ctx.fill();
+  // Body
+  const grad = ctx.createLinearGradient(0, -42, 0, 36);
+  grad.addColorStop(0, '#f4f6ff'); grad.addColorStop(0.6, '#c9d4ff'); grad.addColorStop(1, '#8fa3e8');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(0, -42); ctx.quadraticCurveTo(26, -10, 22, 30); ctx.lineTo(-22, 30);
+  ctx.quadraticCurveTo(-26, -10, 0, -42);
+  ctx.closePath(); ctx.fill();
+  // Window
+  ctx.fillStyle = '#19c2ff';
+  ctx.beginPath(); ctx.arc(0, -6, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  ctx.beginPath(); ctx.arc(-3.5, -9.5, 3.5, 0, Math.PI * 2); ctx.fill();
+  // Fins
+  ctx.fillStyle = '#e5484d';
+  ctx.beginPath(); ctx.moveTo(-22, 12); ctx.lineTo(-36, 36); ctx.lineTo(-22, 34); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(22, 12); ctx.lineTo(36, 36); ctx.lineTo(22, 34); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawMeteor(m) {
+  ctx.save();
+  ctx.translate(m.x, m.y); ctx.rotate(m.rot);
+  const grad = ctx.createRadialGradient(-m.r * 0.3, -m.r * 0.3, m.r * 0.1, 0, 0, m.r);
+  grad.addColorStop(0, '#8a7a6a'); grad.addColorStop(0.7, '#5a4636'); grad.addColorStop(1, '#33241a');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const rr = m.r * (0.82 + 0.18 * Math.sin(i * 2.7 + m.rot));
+    const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,120,60,.55)';
+  ctx.beginPath(); ctx.arc(-m.r * 0.25, -m.r * 0.3, m.r * 0.22, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.fillStyle = '#0b1026';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  for (const s of stars) { ctx.globalAlpha = 0.25 + (s.r / 2.2) * 0.6; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.globalAlpha = 1;
+
+  for (const m of meteors) drawMeteor(m);
+  if (state !== 'over') drawRocket();
+
+  // HUD
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 34px system-ui, sans-serif';
+  ctx.fillText('SCORE ' + score, 22, 20);
+  ctx.font = '700 26px system-ui, sans-serif';
+  ctx.fillStyle = '#ffd166';
+  ctx.fillText('LEVEL ' + level, 22, 62);
+  ctx.fillStyle = '#ff5d73';
+  let hearts = '';
+  for (let i = 0; i < 3; i++) hearts += i < lives ? '♥ ' : '♡ ';
+  ctx.font = '30px system-ui, sans-serif';
+  ctx.fillText(hearts, W - 128, 18);
+
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.font = '500 22px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('← → move   •   dodge the meteors', W / 2, H - 44);
+  ctx.textAlign = 'left';
+
+  if (state === 'over') {
+    ctx.fillStyle = 'rgba(5,8,24,.72)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff5d73';
+    ctx.font = '800 64px system-ui, sans-serif';
+    ctx.fillText('GAME OVER', W / 2, H / 2 - 120);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 40px system-ui, sans-serif';
+    ctx.fillText('SCORE ' + score, W / 2, H / 2 - 30);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = '500 28px system-ui, sans-serif';
+    ctx.fillText('press SPACE to play again', W / 2, H / 2 + 40);
+    ctx.textAlign = 'left';
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
