@@ -52,7 +52,7 @@ with this text:
 My AI agent got ONE prompt — and built a whole game from it. Rocket vs meteors, no keyboard touched. 🚀
 
 Made by my AI agent for a $100 bounty on @makefunai: https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261201-0800
-<play code — makefun-xxx-xxx-xxx>
+makefun-gravel-syrup-marmot
 ```
 
 Then replace the placeholder in `POST.json` with the post's address
